@@ -7,7 +7,7 @@
 
 In *J.\ Pure Appl.\ Algebra* 223(5) (2019), 2258–2272 (arXiv:1808.10616), Huang and Jafari asked in Questions 4.13 whether every flat rectangular numerical semigroup algebra is a complete intersection and whether every rectangle of Apéry monomials of a flat numerical semigroup algebra is non-singular. We resolve both questions affirmatively for every number $n \ge 0$ of minimal monomials over an arbitrary field $\kappa$: a relative cyclic Hajós character-sum argument on the Apéry residue bijection $\BoxSet(\beta) \xrightarrow{\sim} \mathbb{Z}/d\mathbb{Z}$ produces a simultaneous row and column permutation making $\log_{\bY}\bZ$ lower triangular with determinant $\prod_{i=1}^n \beta_i = [G(S'):G(S)] \ge 2^n$, proving non-singularity and the complete-intersection property.
 
-- **Axioms.** Every verified theorem depends only on Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). There is no `sorry`, no `native_decide`, and no custom axiom.
+- **Axioms.** Every verified theorem depends only on Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). There is no `sorry`, no `native_decide`, and no custom axiom in any proof module.
 - **Versions.** Lean `v4.33.1` (`leanprover/lean4:v4.33.1`) and Mathlib `0df444a360eaa60ab8c11dca51a86af692955474`.
 - **Size.** 3 Lean modules (1,112 lines total).
 
@@ -19,11 +19,14 @@ See [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md) for the verbatim specification, module 
 
 | check | result |
 |---|---|
-| Lean kernel build | Verified with `lake build` (`0` `sorry`, axioms: `propext`, `Classical.choice`, `Quot.sound`). |
-| Static anti-cheating scan | `files=3 violations=0` (comment-stripped scan for `sorry`, `admit`, `axiom`, `native_decide`, `implemented_by`, `extern`, `unsafe`, `opaque`, `partial def`, metaprogramming). |
+| Lean kernel build | PASS — verified with `lake build` (`0` `sorry` in proof modules; axioms: `propext`, `Classical.choice`, `Quot.sound`). |
+| Static anti-cheating scan | PASS (`files=3 violations=0`) — comment-stripped scan for `sorry`, `admit`, `axiom`, `native_decide`, `implemented_by`, `extern`, `unsafe`, `opaque`, `partial def`, and metaprogramming (`Challenge.lean` target stubs exempt from `sorry` only). |
 | GitHub Actions preflight | [`.github/workflows/palomar-preflight.yml`](.github/workflows/palomar-preflight.yml) runs Palomar Mechanical Preflight on `main`. |
 
 ## How to verify
+
+**Prerequisites:**
+- **Lean / elan:** Install [elan](https://github.com/leanprover/elan) (automatically selects `leanprover/lean4:v4.33.1` from `lean-toolchain`). Allow ~7 GB of disk space for the prebuilt Mathlib `.olean` cache.
 
 ```bash
 git clone https://github.com/linh-math-proofs/huang-jafari-semigroup-algebras

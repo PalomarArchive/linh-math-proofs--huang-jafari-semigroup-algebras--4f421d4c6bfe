@@ -1,12 +1,13 @@
 cff-version: 1.2.0
 message: "If you use this work or its formalization, please cite it as below."
 title: "Every Flat Rectangular Numerical Semigroup Algebra Is Non-Singular and a Complete Intersection"
+version: "1.0.0"
 type: software
 authors:
   - given-names: "Linh V. H."
     family-names: "Le"
     orcid: "https://orcid.org/0009-0009-4743-5806"
-abstract: "In *J.\\ Pure Appl.\\ Algebra* 223(5) (2019), 2258–2272 (arXiv:1808.10616), Huang and Jafari asked in Questions 4.13 whether every flat rectangular numerical semigroup algebra is a complete intersection and whether every rectangle of Apéry monomials of a flat numerical semigroup algebra is non-singular. We resolve both questions affirmatively for every number n ≥ 0 of minimal monomials over an arbitrary field : a relative cyclic Hajós character-sum argument on the Apéry residue bijection (β) Z/dZ produces a simultaneous row and column permutation making _ lower triangular with determinant _i=1^n β_i = [G(S'):G(S)] ≥ 2^n, proving non-singularity and the complete-intersection property."
+abstract: "In J.\\ Pure Appl.\\ Algebra 223(5) (2019), 2258–2272 (arXiv:1808.10616), Huang and Jafari asked in Questions 4.13 whether every flat rectangular numerical semigroup algebra is a complete intersection and whether every rectangle of Apéry monomials of a flat numerical semigroup algebra is non-singular. We resolve both questions affirmatively for every number n ≥ 0 of minimal monomials over an arbitrary field : a relative cyclic Hajós character-sum argument on the Apéry residue bijection (β) Z/dZ produces a simultaneous row and column permutation making _ lower triangular with determinant _i=1^n β_i = [G(S'):G(S)] ≥ 2^n, proving non-singularity and the complete-intersection property."
 license: "Apache-2.0"
 repository-code: "https://github.com/linh-math-proofs/huang-jafari-semigroup-algebras"
 date-released: "2026-12-11"
@@ -19,7 +20,13 @@ keywords:
   - "mathematics"
 references:
   - type: article
-    title: "Source problem arXiv:1808.10616"
+    title: "Factorizations in Numerical Semigroup Algebras"
+    authors:
+      - given-names: "I-Chiau"
+        family-names: "Huang"
+      - given-names: "Raheleh"
+        family-names: "Jafari"
+    year: 2018
     identifiers:
       - type: other
         value: "arXiv:1808.10616"
