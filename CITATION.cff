@@ -7,17 +7,26 @@ authors:
   - given-names: "Linh V. H."
     family-names: "Le"
     orcid: "https://orcid.org/0009-0009-4743-5806"
-abstract: "In J.\\ Pure Appl.\\ Algebra 223(5) (2019), 2258–2272 (arXiv:1808.10616), Huang and Jafari asked in Questions 4.13 whether every flat rectangular numerical semigroup algebra is a complete intersection and whether every rectangle of Apéry monomials of a flat numerical semigroup algebra is non-singular. We resolve both questions affirmatively for every number n ≥ 0 of minimal monomials over an arbitrary field : a relative cyclic Hajós character-sum argument on the Apéry residue bijection (β) Z/dZ produces a simultaneous row and column permutation making _ lower triangular with determinant _i=1^n β_i = [G(S'):G(S)] ≥ 2^n, proving non-singularity and the complete-intersection property."
+abstract: "In J. Pure Appl. Algebra 223(5) (2019), 2258-2272 (arXiv:1808.10616), Huang and Jafari asked in Questions 4.13 whether every flat rectangular numerical semigroup algebra is a complete intersection and whether every rectangle of Apéry monomials of a flat numerical semigroup algebra is non-singular. We resolve both questions affirmatively for every number n >= 0 of minimal monomials over an arbitrary field kappa: a relative cyclic Hajós character-sum argument on the Apéry residue bijection Box(beta) -> Z/dZ produces a simultaneous row and column permutation making log_Y Z lower triangular with determinant prod_i=1^n beta_i = [G(S'):G(S)] >= 2^n, proving non-singularity and the complete-intersection property."
 license: "Apache-2.0"
 repository-code: "https://github.com/linh-math-proofs/huang-jafari-semigroup-algebras"
-date-released: "2026-12-11"
-doi: "10.5281/zenodo.24614510"
+date-released: "2026-12-14"
+doi: "10.5281/zenodo.24614509"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.24614510"
+    value: "10.5281/zenodo.24614509"
     description: "Zenodo Concept DOI (always resolves to the latest version)"
 keywords:
   - "mathematics"
+  - "Lean 4"
+  - "Mathlib"
+  - "formal verification"
+  - "numerical semigroup algebras"
+  - "Apéry sets"
+  - "complete intersection"
+  - "flatness"
+  - "Hajós theorem"
+  - "rectangular Apéry set"
 references:
   - type: article
     title: "Factorizations in Numerical Semigroup Algebras"

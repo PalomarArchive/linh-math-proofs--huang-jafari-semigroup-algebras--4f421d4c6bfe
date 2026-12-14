@@ -1,30 +1,57 @@
-import HuangJafari.Statement
+module
 
-open scoped BigOperators NNRat
+public import Defs
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Group.Subgroup.Basic
+import Mathlib.Algebra.Group.Submonoid.Operations
+import Mathlib.Algebra.Ring.GeomSum
+import Mathlib.Data.Int.GCD
+import Mathlib.Data.Rat.Lemmas
+import Mathlib.Data.ZMod.Basic
+import Mathlib.LinearAlgebra.Matrix.ToLinearEquiv
+import Mathlib.RingTheory.RootsOfUnity.Complex
+import Mathlib.Tactic.Abel
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
-namespace HuangJafari
+namespace HuangJafari1808
 
-/-- Integer-scaled formulation of Huang–Jafari Question 2 over additive submonoids of `ℕ`. -/
-def FlatRectangleNonSingularNat : Prop :=
-  FlatRectangleNonSingularOn ℕ
+section NatProof
 
-/-! ### Machine-Checked Well-Posedness & Scaling Equivalence Theorems -/
+private def IsNumericalSemigroupNat (S : AddSubmonoid ℕ) : Prop :=
+  ∃ G : Finset ℕ, G.Nonempty ∧ (∀ g ∈ G, 0 < g) ∧ AddSubmonoid.closure (G : Set ℕ) = S
 
-/-- Every minimal monomial forces `2 ≤ β_i` in any rectangle structure. -/
-theorem two_le_beta_of_isRectangle {M : Type*} [AddCommMonoid M] [IsCancelAdd M] {n : ℕ}
-    {S S' : AddSubmonoid M} {s : Fin n → M} {β : Fin n → ℕ}
-    (hs : IsMinimalEnumeration S S' s) (hrect : IsRectangle S S' s β) (i : Fin n) :
+private def IsAperyNat (S S' : AddSubmonoid ℕ) (w : ℕ) : Prop :=
+  w ∈ S' ∧ ∀ s₁ ∈ S, ∀ s₂ ∈ S', s₁ + s₂ = w → s₁ = 0
+
+private def IsMinimalAperyNat (S S' : AddSubmonoid ℕ) (s : ℕ) : Prop :=
+  IsAperyNat S S' s ∧ s ≠ 0 ∧ ∀ p₁ ∈ S', ∀ p₂ ∈ S', p₁ + p₂ = s → p₁ = s ∨ p₂ = s
+
+private def IsFlatAlgNat (S S' : AddSubmonoid ℕ) : Prop :=
+  S ≤ S' ∧ ∀ x ∈ S', ∃! p : ℕ × ℕ, p.1 ∈ S ∧ IsAperyNat S S' p.2 ∧ p.1 + p.2 = x
+
+private def IsMinimalEnumerationNat {n : ℕ} (S S' : AddSubmonoid ℕ) (s : Fin n → ℕ) : Prop :=
+  Function.Injective s ∧ ∀ q : ℕ, IsMinimalAperyNat S S' q ↔ ∃ i : Fin n, s i = q
+
+private def InBox {n : ℕ} (β : Fin n → ℕ) (ℓ : Fin n → ℕ) : Prop :=
+  ∀ i : Fin n, ℓ i < β i
+
+private def IsRectangleNat {n : ℕ} (S S' : AddSubmonoid ℕ) (s : Fin n → ℕ) (β : Fin n → ℕ) : Prop :=
+  (∀ w : ℕ, IsAperyNat S S' w → ∃! ℓ : Fin n → ℕ, InBox β ℓ ∧ (∑ i : Fin n, ℓ i • s i) = w) ∧
+  (∀ ℓ : Fin n → ℕ, InBox β ℓ → IsAperyNat S S' (∑ i : Fin n, ℓ i • s i))
+
+private def IsRectangleRelationsNat {n : ℕ} (S : AddSubmonoid ℕ) (s : Fin n → ℕ) (β : Fin n → ℕ)
+    (t : Fin n → ℕ) (B : Fin n → Fin n → ℕ) : Prop :=
+  ∀ i : Fin n,
+    t i ∈ S ∧ InBox β (B i) ∧ β i • s i = t i + ∑ j : Fin n, B i j • s j
+
+private lemma two_le_beta_of_isRectangle {n : ℕ}
+    {S S' : AddSubmonoid ℕ} {s : Fin n → ℕ} {β : Fin n → ℕ}
+    (hs : IsMinimalEnumerationNat S S' s) (hrect : IsRectangleNat S S' s β) (i : Fin n) :
     2 ≤ β i := by
-  have hmem_i : IsMinimalApery S S' (s i) := by
-    change s i ∈ minimalAperySet S S'
-    rw [← hs.2]
-    exact Set.mem_range_self i
-  have hs_in_S' : ∀ j : Fin n, s j ∈ S' := fun j ↦ by
-    have hj : IsMinimalApery S S' (s j) := by
-      change s j ∈ minimalAperySet S S'
-      rw [← hs.2]
-      exact Set.mem_range_self j
-    exact hj.1.1
+  have hmem_i : IsMinimalAperyNat S S' (s i) := (hs.2 (s i)).mpr ⟨i, rfl⟩
+  have hs_in_S' : ∀ j : Fin n, s j ∈ S' := fun j ↦ ((hs.2 (s j)).mpr ⟨j, rfl⟩).1.1
   rcases hrect.1 (s i) hmem_i.1 with ⟨ℓ, ⟨hℓbox, hℓsum⟩, _⟩
   have hltβ : ℓ i < β i := hℓbox i
   suffices h1 : 1 ≤ ℓ i by omega
@@ -63,10 +90,7 @@ theorem two_le_beta_of_isRectangle {M : Type*} [AddCommMonoid M] [IsCancelAdd M]
       _ = ℓ j₀ • s j₀ := by rw [hk]
   rcases hmem_i.2.2 (s j₀) hp₁ (∑ j : Fin n, ℓ' j • s j) hp₂ hsplit with heq | heq
   · exact hj₀_ne_i (hs.1 heq)
-  · have hj₀_min : IsMinimalApery S S' (s j₀) := by
-      change s j₀ ∈ minimalAperySet S S'
-      rw [← hs.2]
-      exact Set.mem_range_self j₀
+  · have hj₀_min : IsMinimalAperyNat S S' (s j₀) := (hs.2 (s j₀)).mpr ⟨j₀, rfl⟩
     have h0 : s j₀ + s i = 0 + s i := by
       calc
         s j₀ + s i = s j₀ + ∑ j : Fin n, ℓ' j • s j := by rw [heq]
@@ -74,95 +98,62 @@ theorem two_le_beta_of_isRectangle {M : Type*} [AddCommMonoid M] [IsCancelAdd M]
         _ = 0 + s i := (zero_add (s i)).symm
     exact hj₀_min.2.1 (add_right_cancel h0)
 
-/-- Existence and uniqueness of the canonical rectangle factorization `(t, B)` (including automatic
-vanishing of the diagonal `B i i = 0`) for any flat rectangular numerical semigroup algebra. -/
-theorem existsUnique_rectangleFactorization {M : Type*} [AddCommMonoid M] [IsCancelAdd M] {n : ℕ}
-    {S S' : AddSubmonoid M} {s : Fin n → M} {β : Fin n → ℕ}
-    (hflat : IsFlatAlg S S') (hs : IsMinimalEnumeration S S' s) (hrect : IsRectangle S S' s β) :
-    ∃! p : (Fin n → M) × (Fin n → Fin n → ℕ),
-      IsRectangleFactorization S s β p.1 p.2 := by
-  have hs_in_S' : ∀ j : Fin n, s j ∈ S' := fun j ↦ by
-    have hj : IsMinimalApery S S' (s j) := by
-      change s j ∈ minimalAperySet S S'
-      rw [← hs.2]
-      exact Set.mem_range_self j
-    exact hj.1.1
+private lemma diag_eq_zero_of_isRectangleRelations {n : ℕ}
+    {S S' : AddSubmonoid ℕ} {s : Fin n → ℕ} {β : Fin n → ℕ}
+    {t : Fin n → ℕ} {B : Fin n → Fin n → ℕ}
+    (hs : IsMinimalEnumerationNat S S' s) (hrect : IsRectangleNat S S' s β)
+    (hrel : IsRectangleRelationsNat S s β t B) (i : Fin n) :
+    B i i = 0 := by
+  have hs_in_S' : ∀ j : Fin n, s j ∈ S' := fun j ↦ ((hs.2 (s j)).mpr ⟨j, rfl⟩).1.1
   have hβ2 : ∀ j : Fin n, 2 ≤ β j := two_le_beta_of_isRectangle hs hrect
-  have hrow : ∀ i : Fin n, ∃! q : M × (Fin n → ℕ),
-      q.1 ∈ S ∧ InBox β q.2 ∧ q.2 i = 0 ∧ β i • s i = q.1 + ∑ j : Fin n, q.2 j • s j := by
-    intro i
-    have hβs : β i • s i ∈ S' := S'.nsmul_mem (hs_in_S' i) (β i)
-    rcases hflat.2 (β i • s i) hβs with ⟨⟨ti, wi⟩, ⟨hti, hwi, htiwi⟩, huniq_flat⟩
-    rcases hrect.1 wi hwi with ⟨bi, ⟨hbibox, hbisum⟩, huniq_rect⟩
-    have hbii : bi i = 0 := by
-      by_contra hne
-      have hbi_lt : bi i < β i := hbibox i
-      let ℓ₁ : Fin n → ℕ := fun j ↦ if j = i then β i - bi i else 0
-      have hℓ₁box : InBox β ℓ₁ := fun j ↦ by
-        by_cases hj : j = i
-        · subst hj; simp [ℓ₁]; omega
-        · have := hβ2 j; simp [ℓ₁, hj]; omega
-      have hℓ₁sum : (∑ j : Fin n, ℓ₁ j • s j) = (β i - bi i) • s i := by
-        simp [ℓ₁]
-      have hap₁ : IsApery S S' ((β i - bi i) • s i) := by
-        rw [← hℓ₁sum]
-        exact hrect.2 ℓ₁ hℓ₁box
-      let ℓ₂ : Fin n → ℕ := fun j ↦ if j = i then 0 else bi j
-      have hℓ₂box : InBox β ℓ₂ := fun j ↦ by
-        by_cases hj : j = i
-        · subst hj; have := hβ2 j; simp [ℓ₂]; omega
-        · simp [ℓ₂, hj, hbibox j]
-      have hℓ₂_in_S' : (∑ j : Fin n, ℓ₂ j • s j) ∈ S' :=
-        S'.sum_mem fun j _ ↦ S'.nsmul_mem (hs_in_S' j) (ℓ₂ j)
-      have hsum_split : bi i • s i + (∑ j : Fin n, ℓ₂ j • s j) = wi := by
-        have h1 : (∑ j : Fin n, ℓ₂ j • s j) = ∑ j ∈ Finset.univ.erase i, bi j • s j := by
-          rw [← Finset.add_sum_erase _ _ (Finset.mem_univ i)]
-          have hi0 : ℓ₂ i • s i = 0 := by simp [ℓ₂]
-          rw [hi0, zero_add]
-          refine Finset.sum_congr rfl fun j hj ↦ ?_
-          simp [ℓ₂, Finset.ne_of_mem_erase hj]
-        rw [h1, Finset.add_sum_erase _ (fun j ↦ bi j • s j) (Finset.mem_univ i), hbisum]
-      have hcancel :
-          bi i • s i + (ti + ∑ j : Fin n, ℓ₂ j • s j) = bi i • s i + (β i - bi i) • s i := by
-        calc
-          bi i • s i + (ti + ∑ j : Fin n, ℓ₂ j • s j)
-              = ti + (bi i • s i + ∑ j : Fin n, ℓ₂ j • s j) := by ac_rfl
-          _ = ti + wi := by rw [hsum_split]
-          _ = β i • s i := htiwi
-          _ = (bi i + (β i - bi i)) • s i := by congr 1; omega
-          _ = bi i • s i + (β i - bi i) • s i := add_nsmul (s i) (bi i) (β i - bi i)
-      have hrel : ti + (∑ j : Fin n, ℓ₂ j • s j) = (β i - bi i) • s i :=
-        add_left_cancel hcancel
-      have hti0 : ti = 0 := hap₁.2 ti hti (∑ j : Fin n, ℓ₂ j • s j) hℓ₂_in_S' hrel
-      have hℓ₂sum : (∑ j : Fin n, ℓ₂ j • s j) = (β i - bi i) • s i := by
-        simpa [hti0] using hrel
-      rcases hrect.1 ((β i - bi i) • s i) hap₁ with ⟨_, _, huniq₁⟩
-      have hℓ_eq : ℓ₂ = ℓ₁ :=
-        (huniq₁ ℓ₂ ⟨hℓ₂box, hℓ₂sum⟩).trans (huniq₁ ℓ₁ ⟨hℓ₁box, hℓ₁sum⟩).symm
-      have hi_eq := congr_fun hℓ_eq i
-      simp [ℓ₁, ℓ₂] at hi_eq
-      omega
-    refine ⟨(ti, bi), ⟨hti, hbibox, hbii, ?_⟩, ?_⟩
-    · rw [hbisum, htiwi]
-    · rintro ⟨t', b'⟩ ⟨ht', hb'box, _, hb'eq⟩
-      have hw' : IsApery S S' (∑ j : Fin n, b' j • s j) := hrect.2 b' hb'box
-      have hpair_eq : (t', ∑ j : Fin n, b' j • s j) = (ti, wi) :=
-        huniq_flat (t', ∑ j : Fin n, b' j • s j) ⟨ht', hw', hb'eq.symm⟩
-      have ht_eq : t' = ti := Prod.mk.inj hpair_eq |>.1
-      have hw_eq : (∑ j : Fin n, b' j • s j) = wi := Prod.mk.inj hpair_eq |>.2
-      have hb_eq : b' = bi := huniq_rect b' ⟨hb'box, hw_eq⟩
-      exact Prod.ext ht_eq hb_eq
-  refine ⟨(fun i ↦ (Classical.choose (hrow i)).1, fun i ↦ (Classical.choose (hrow i)).2), ?_, ?_⟩
-  · intro i
-    exact (Classical.choose_spec (hrow i)).1
-  · rintro ⟨t', B'⟩ hfact
-    refine Prod.ext (funext fun i ↦ ?_) (funext fun i ↦ funext fun j ↦ ?_)
-    · have hspec := (Classical.choose_spec (hrow i)).2 (t' i, B' i) (hfact i)
-      exact Prod.mk.inj hspec |>.1
-    · have hspec := (Classical.choose_spec (hrow i)).2 (t' i, B' i) (hfact i)
-      exact congr_fun (Prod.mk.inj hspec |>.2) j
-
-section ScalingEquivalence
+  rcases hrel i with ⟨hti, hbibox, htiwi⟩
+  by_contra hne
+  have hbi_lt : B i i < β i := hbibox i
+  let ℓ₁ : Fin n → ℕ := fun j ↦ if j = i then β i - B i i else 0
+  have hℓ₁box : InBox β ℓ₁ := fun j ↦ by
+    by_cases hj : j = i
+    · subst hj; simp [ℓ₁]; omega
+    · have := hβ2 j; simp [ℓ₁, hj]; omega
+  have hℓ₁sum : (∑ j : Fin n, ℓ₁ j • s j) = (β i - B i i) • s i := by
+    simp [ℓ₁]
+  have hap₁ : IsAperyNat S S' ((β i - B i i) • s i) := by
+    rw [← hℓ₁sum]
+    exact hrect.2 ℓ₁ hℓ₁box
+  let ℓ₂ : Fin n → ℕ := fun j ↦ if j = i then 0 else B i j
+  have hℓ₂box : InBox β ℓ₂ := fun j ↦ by
+    by_cases hj : j = i
+    · subst hj; have := hβ2 j; simp [ℓ₂]; omega
+    · simp [ℓ₂, hj, hbibox j]
+  have hℓ₂_in_S' : (∑ j : Fin n, ℓ₂ j • s j) ∈ S' :=
+    S'.sum_mem fun j _ ↦ S'.nsmul_mem (hs_in_S' j) (ℓ₂ j)
+  have hsum_split : B i i • s i + (∑ j : Fin n, ℓ₂ j • s j) = ∑ j : Fin n, B i j • s j := by
+    have h1 : (∑ j : Fin n, ℓ₂ j • s j) = ∑ j ∈ Finset.univ.erase i, B i j • s j := by
+      rw [← Finset.add_sum_erase _ _ (Finset.mem_univ i)]
+      have hi0 : ℓ₂ i • s i = 0 := by simp [ℓ₂]
+      rw [hi0, zero_add]
+      refine Finset.sum_congr rfl fun j hj ↦ ?_
+      simp [ℓ₂, Finset.ne_of_mem_erase hj]
+    rw [h1, Finset.add_sum_erase _ (fun j ↦ B i j • s j) (Finset.mem_univ i)]
+  have hcancel :
+      B i i • s i + (t i + ∑ j : Fin n, ℓ₂ j • s j) = B i i • s i + (β i - B i i) • s i := by
+    calc
+      B i i • s i + (t i + ∑ j : Fin n, ℓ₂ j • s j)
+          = t i + (B i i • s i + ∑ j : Fin n, ℓ₂ j • s j) := by ac_rfl
+      _ = t i + ∑ j : Fin n, B i j • s j := by rw [hsum_split]
+      _ = β i • s i := htiwi.symm
+      _ = (B i i + (β i - B i i)) • s i := by congr 1; omega
+      _ = B i i • s i + (β i - B i i) • s i := add_nsmul (s i) (B i i) (β i - B i i)
+  have hrel' : t i + (∑ j : Fin n, ℓ₂ j • s j) = (β i - B i i) • s i :=
+    add_left_cancel hcancel
+  have hti0 : t i = 0 := hap₁.2 (t i) hti (∑ j : Fin n, ℓ₂ j • s j) hℓ₂_in_S' hrel'
+  have hℓ₂sum : (∑ j : Fin n, ℓ₂ j • s j) = (β i - B i i) • s i := by
+    simpa [hti0] using hrel'
+  rcases hrect.1 ((β i - B i i) • s i) hap₁ with ⟨_, _, huniq₁⟩
+  have hℓ_eq : ℓ₂ = ℓ₁ :=
+    (huniq₁ ℓ₂ ⟨hℓ₂box, hℓ₂sum⟩).trans (huniq₁ ℓ₁ ⟨hℓ₁box, hℓ₁sum⟩).symm
+  have hi_eq := congr_fun hℓ_eq i
+  simp [ℓ₁, ℓ₂] at hi_eq
+  omega
 
 private lemma map_closure_eq {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
     (f : M →+ N) (A : Set M) :
@@ -177,9 +168,9 @@ private lemma map_closure_eq {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
     rcases hy with ⟨a, ha, rfl⟩
     exact ⟨a, AddSubmonoid.subset_closure ha, rfl⟩
 
-private lemma isApery_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
-    {f : M →+ N} (hf : Function.Injective f) (S S' : AddSubmonoid M) (w : M) :
-    IsApery (S.map f) (S'.map f) (f w) ↔ IsApery S S' w := by
+private lemma isAperyNat_map_iff {f : ℕ →+ ℕ} (hf : Function.Injective f)
+    (S S' : AddSubmonoid ℕ) (w : ℕ) :
+    IsAperyNat (S.map f) (S'.map f) (f w) ↔ IsAperyNat S S' w := by
   constructor
   · rintro ⟨hw, hap⟩
     refine ⟨?_, fun s₁ hs₁ s₂ hs₂ hsum ↦ ?_⟩
@@ -194,26 +185,26 @@ private lemma isApery_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
     have hsum' : s₁ + s₂ = w := hf (by simpa [map_add] using hsum)
     simp [hap s₁ hs₁ s₂ hs₂ hsum']
 
-private lemma isMinimalApery_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
-    {f : M →+ N} (hf : Function.Injective f) (S S' : AddSubmonoid M) (x : M) :
-    IsMinimalApery (S.map f) (S'.map f) (f x) ↔ IsMinimalApery S S' x := by
+private lemma isMinimalAperyNat_map_iff {f : ℕ →+ ℕ} (hf : Function.Injective f)
+    (S S' : AddSubmonoid ℕ) (x : ℕ) :
+    IsMinimalAperyNat (S.map f) (S'.map f) (f x) ↔ IsMinimalAperyNat S S' x := by
   constructor
   · rintro ⟨hap, hne, hmin⟩
-    refine ⟨(isApery_map_iff hf S S' x).mp hap, fun hx0 ↦ hne (by simp [hx0]), ?_⟩
+    refine ⟨(isAperyNat_map_iff hf S S' x).mp hap, fun hx0 ↦ hne (by simp [hx0]), ?_⟩
     intro p₁ hp₁ p₂ hp₂ hsum
     rcases hmin (f p₁) ⟨p₁, hp₁, rfl⟩ (f p₂) ⟨p₂, hp₂, rfl⟩ (by rw [← map_add, hsum]) with h | h
     · exact Or.inl (hf h)
     · exact Or.inr (hf h)
   · rintro ⟨hap, hne, hmin⟩
-    refine ⟨(isApery_map_iff hf S S' x).mpr hap, fun hfx ↦ hne (hf (by simpa using hfx)), ?_⟩
+    refine ⟨(isAperyNat_map_iff hf S S' x).mpr hap, fun hfx ↦ hne (hf (by simpa using hfx)), ?_⟩
     rintro _ ⟨p₁, hp₁, rfl⟩ _ ⟨p₂, hp₂, rfl⟩ hsum
     rcases hmin p₁ hp₁ p₂ hp₂ (hf (by simpa [map_add] using hsum)) with rfl | rfl
     · exact Or.inl rfl
     · exact Or.inr rfl
 
-private lemma isFlatAlg_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
-    {f : M →+ N} (hf : Function.Injective f) (S S' : AddSubmonoid M) :
-    IsFlatAlg (S.map f) (S'.map f) ↔ IsFlatAlg S S' := by
+private lemma isFlatAlgNat_map_iff {f : ℕ →+ ℕ} (hf : Function.Injective f)
+    (S S' : AddSubmonoid ℕ) :
+    IsFlatAlgNat (S.map f) (S'.map f) ↔ IsFlatAlgNat S S' := by
   constructor
   · rintro ⟨hle, huniq⟩
     refine ⟨fun x hx ↦ ?_, fun x hx ↦ ?_⟩
@@ -221,12 +212,12 @@ private lemma isFlatAlg_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N
       exact hf hfy ▸ hy
     · rcases huniq (f x) ⟨x, hx, rfl⟩ with ⟨⟨tN, wN⟩, ⟨⟨s₀, hs₀, rfl⟩, hwN, hsumN⟩, huniqN⟩
       rcases hwN.1 with ⟨w, hw', rfl⟩
-      have hw : IsApery S S' w := (isApery_map_iff hf S S' w).mp hwN
+      have hw : IsAperyNat S S' w := (isAperyNat_map_iff hf S S' w).mp hwN
       have hsum : s₀ + w = x := hf (by simpa [map_add] using hsumN)
       refine ⟨(s₀, w), ⟨hs₀, hw, hsum⟩, ?_⟩
       rintro ⟨s₀', w'⟩ ⟨hs₀', hw', hsum'⟩
       have hN := huniqN (f s₀', f w')
-        ⟨⟨s₀', hs₀', rfl⟩, (isApery_map_iff hf S S' w').mpr hw', by rw [← map_add, hsum']⟩
+        ⟨⟨s₀', hs₀', rfl⟩, (isAperyNat_map_iff hf S S' w').mpr hw', by rw [← map_add, hsum']⟩
       exact Prod.ext (hf (Prod.mk.inj hN |>.1)) (hf (Prod.mk.inj hN |>.2))
   · rintro ⟨hle, huniq⟩
     refine ⟨?_, ?_⟩
@@ -236,215 +227,82 @@ private lemma isFlatAlg_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N
     rintro _ ⟨x, hx, rfl⟩
     rcases huniq x hx with ⟨⟨s₀, w⟩, ⟨hs₀, hw, hsum⟩, huniqM⟩
     refine ⟨(f s₀, f w),
-      ⟨⟨s₀, hs₀, rfl⟩, (isApery_map_iff hf S S' w).mpr hw, by rw [← map_add, hsum]⟩, ?_⟩
+      ⟨⟨s₀, hs₀, rfl⟩, (isAperyNat_map_iff hf S S' w).mpr hw, by rw [← map_add, hsum]⟩, ?_⟩
     rintro ⟨tN, wN⟩ ⟨⟨s₀', hs₀', rfl⟩, hwN, hsumN⟩
     rcases hwN.1 with ⟨w', _, rfl⟩
-    have hw' : IsApery S S' w' := (isApery_map_iff hf S S' w').mp hwN
+    have hw' : IsAperyNat S S' w' := (isAperyNat_map_iff hf S S' w').mp hwN
     have hM := huniqM (s₀', w') ⟨hs₀', hw', hf (by simpa [map_add] using hsumN)⟩
     exact Prod.ext (congrArg f (Prod.mk.inj hM |>.1)) (congrArg f (Prod.mk.inj hM |>.2))
 
-private lemma isMinimalEnumeration_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
-    {n : ℕ} {f : M →+ N} (hf : Function.Injective f) (S S' : AddSubmonoid M) (s : Fin n → M) :
-    IsMinimalEnumeration (S.map f) (S'.map f) (f ∘ s) ↔ IsMinimalEnumeration S S' s := by
+private lemma isMinimalEnumerationNat_map_iff {n : ℕ} {f : ℕ →+ ℕ} (hf : Function.Injective f)
+    (S S' : AddSubmonoid ℕ) (s : Fin n → ℕ) :
+    IsMinimalEnumerationNat (S.map f) (S'.map f) (f ∘ s) ↔ IsMinimalEnumerationNat S S' s := by
   constructor
-  · rintro ⟨hinj, hrange⟩
-    refine ⟨fun i j hij ↦ hinj (congrArg f hij), ?_⟩
-    ext x
+  · rintro ⟨hinj, hiff⟩
+    refine ⟨fun i j hij ↦ hinj (congrArg f hij), fun x ↦ ?_⟩
     constructor
-    · rintro ⟨i, rfl⟩
-      have hfi : (f ∘ s) i ∈ Set.range (f ∘ s) := ⟨i, rfl⟩
-      rw [hrange] at hfi
-      exact (isMinimalApery_map_iff hf S S' (s i)).mp hfi
     · intro hx
-      have hfx : f x ∈ Set.range (f ∘ s) := by
-        rw [hrange]
-        exact (isMinimalApery_map_iff hf S S' x).mpr hx
-      rcases hfx with ⟨i, hi⟩
+      rcases (hiff (f x)).mp ((isMinimalAperyNat_map_iff hf S S' x).mpr hx) with ⟨i, hi⟩
       exact ⟨i, hf hi⟩
-  · rintro ⟨hinj, hrange⟩
-    refine ⟨hf.comp hinj, ?_⟩
-    ext y
-    constructor
     · rintro ⟨i, rfl⟩
-      have hsi : IsMinimalApery S S' (s i) := by
-        change s i ∈ minimalAperySet S S'
-        rw [← hrange]
-        exact ⟨i, rfl⟩
-      exact (isMinimalApery_map_iff hf S S' (s i)).mpr hsi
+      exact (isMinimalAperyNat_map_iff hf S S' (s i)).mp ((hiff (f (s i))).mpr ⟨i, rfl⟩)
+  · rintro ⟨hinj, hiff⟩
+    refine ⟨hf.comp hinj, fun y ↦ ?_⟩
+    constructor
     · intro hy
       rcases hy.1.1 with ⟨x, _, rfl⟩
-      have hx : x ∈ minimalAperySet S S' := (isMinimalApery_map_iff hf S S' x).mp hy
-      rw [← hrange] at hx
-      rcases hx with ⟨i, rfl⟩
+      rcases (hiff x).mp ((isMinimalAperyNat_map_iff hf S S' x).mp hy) with ⟨i, rfl⟩
       exact ⟨i, rfl⟩
+    · rintro ⟨i, rfl⟩
+      exact (isMinimalAperyNat_map_iff hf S S' (s i)).mpr ((hiff (s i)).mpr ⟨i, rfl⟩)
 
-private lemma isRectangle_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
-    {n : ℕ} {f : M →+ N} (hf : Function.Injective f)
-    (S S' : AddSubmonoid M) (s : Fin n → M) (β : Fin n → ℕ) :
-    IsRectangle (S.map f) (S'.map f) (f ∘ s) β ↔ IsRectangle S S' s β := by
+private lemma isRectangleNat_map_iff {n : ℕ} {f : ℕ →+ ℕ} (hf : Function.Injective f)
+    (S S' : AddSubmonoid ℕ) (s : Fin n → ℕ) (β : Fin n → ℕ) :
+    IsRectangleNat (S.map f) (S'.map f) (f ∘ s) β ↔ IsRectangleNat S S' s β := by
   have hmap_sum : ∀ ℓ : Fin n → ℕ, (∑ i : Fin n, ℓ i • (f ∘ s) i) = f (∑ i : Fin n, ℓ i • s i) := by
     intro ℓ
-    simp [map_sum, map_nsmul]
+    rw [map_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    exact (map_nsmul f (ℓ i) (s i)).symm
   constructor
   · rintro ⟨h1, h2⟩
     refine ⟨fun w hw ↦ ?_, fun ℓ hℓ ↦ ?_⟩
-    · rcases h1 (f w) ((isApery_map_iff hf S S' w).mpr hw) with ⟨ℓ, ⟨hℓbox, hℓsum⟩, huniq⟩
-      refine ⟨ℓ, ⟨hℓbox, hf (by simpa [hmap_sum] using hℓsum)⟩, fun ℓ' ⟨hℓ'box, hℓ'sum⟩ ↦ ?_⟩
+    · rcases h1 (f w) ((isAperyNat_map_iff hf S S' w).mpr hw) with ⟨ℓ, ⟨hℓbox, hℓsum⟩, huniq⟩
+      refine ⟨ℓ, ⟨hℓbox, hf (by rw [← hmap_sum ℓ]; exact hℓsum)⟩, fun ℓ' ⟨hℓ'box, hℓ'sum⟩ ↦ ?_⟩
       exact huniq ℓ' ⟨hℓ'box, by rw [hmap_sum, hℓ'sum]⟩
-    · exact (isApery_map_iff hf S S' _).mp (by simpa [hmap_sum] using h2 ℓ hℓ)
+    · exact (isAperyNat_map_iff hf S S' _).mp (by rw [← hmap_sum ℓ]; exact h2 ℓ hℓ)
   · rintro ⟨h1, h2⟩
     refine ⟨fun y hy ↦ ?_, fun ℓ hℓ ↦ ?_⟩
     · rcases hy.1 with ⟨w, _, rfl⟩
-      rcases h1 w ((isApery_map_iff hf S S' w).mp hy) with ⟨ℓ, ⟨hℓbox, hℓsum⟩, huniq⟩
+      rcases h1 w ((isAperyNat_map_iff hf S S' w).mp hy) with ⟨ℓ, ⟨hℓbox, hℓsum⟩, huniq⟩
       refine ⟨ℓ, ⟨hℓbox, by rw [hmap_sum, hℓsum]⟩, fun ℓ' ⟨hℓ'box, hℓ'sum⟩ ↦ ?_⟩
-      exact huniq ℓ' ⟨hℓ'box, hf (by simpa [hmap_sum] using hℓ'sum)⟩
+      exact huniq ℓ' ⟨hℓ'box, hf (by rw [← hmap_sum ℓ']; exact hℓ'sum)⟩
     · rw [hmap_sum]
-      exact (isApery_map_iff hf S S' _).mpr (h2 ℓ hℓ)
+      exact (isAperyNat_map_iff hf S S' _).mpr (h2 ℓ hℓ)
 
-private lemma isRectangleFactorization_map_iff {M N : Type*} [AddCommMonoid M] [AddCommMonoid N]
-    {n : ℕ} {f : M →+ N} (hf : Function.Injective f)
-    (S : AddSubmonoid M) (s : Fin n → M) (β : Fin n → ℕ)
-    (t : Fin n → M) (B : Fin n → Fin n → ℕ) :
-    IsRectangleFactorization (S.map f) (f ∘ s) β (f ∘ t) B ↔
-      IsRectangleFactorization S s β t B := by
+private lemma isRectangleRelationsNat_map_iff {n : ℕ} {f : ℕ →+ ℕ} (hf : Function.Injective f)
+    (S : AddSubmonoid ℕ) (s : Fin n → ℕ) (β : Fin n → ℕ)
+    (t : Fin n → ℕ) (B : Fin n → Fin n → ℕ) :
+    IsRectangleRelationsNat (S.map f) (f ∘ s) β (f ∘ t) B ↔
+      IsRectangleRelationsNat S s β t B := by
+  have hmap_sum : ∀ ℓ : Fin n → ℕ, (∑ i : Fin n, ℓ i • (f ∘ s) i) = f (∑ i : Fin n, ℓ i • s i) := by
+    intro ℓ
+    rw [map_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    exact (map_nsmul f (ℓ i) (s i)).symm
   constructor
   · intro h i
-    rcases h i with ⟨⟨ti', hti', hfti⟩, hbox, hdiag, heq⟩
-    refine ⟨hf hfti ▸ hti', hbox, hdiag, ?_⟩
+    rcases h i with ⟨⟨ti', hti', hfti⟩, hbox, heq⟩
+    refine ⟨hf hfti ▸ hti', hbox, ?_⟩
     apply hf
-    simpa [map_add, map_sum, map_nsmul] using heq
+    rw [map_nsmul, map_add, ← hmap_sum (B i)]
+    exact heq
   · intro h i
-    rcases h i with ⟨hti, hbox, hdiag, heq⟩
-    refine ⟨⟨t i, hti, rfl⟩, hbox, hdiag, ?_⟩
-    simpa [map_add, map_sum, map_nsmul] using congrArg f heq
-
-/-- Exact equivalence between Huang–Jafari Question 2 over `(ℚ≥0, +)` (`FlatRectangleNonSingular`)
-and over `(ℕ, +)` (`FlatRectangleNonSingularNat`) by clearing denominators. -/
-theorem flatRectangleNonSingular_iff_nat :
-    FlatRectangleNonSingular ↔ FlatRectangleNonSingularNat := by
-  constructor
-  · intro hQ S S' hS hS' hflat n s β hs hrect t B hfact
-    let f : ℕ →+ ℚ≥0 := Nat.castAddMonoidHom ℚ≥0
-    have hf : Function.Injective f := Nat.cast_injective
-    have hSQ : IsNumericalSemigroup (S.map f) := by
-      rcases hS with ⟨G, hGne, hGpos, rfl⟩
-      refine ⟨G.image f, hGne.image f, ?_, ?_⟩
-      · intro x hx
-        rcases Finset.mem_image.mp hx with ⟨g, hg, rfl⟩
-        exact Nat.cast_pos.mpr (hGpos g hg)
-      · rw [Finset.coe_image, map_closure_eq]
-    have hS'Q : IsNumericalSemigroup (S'.map f) := by
-      rcases hS' with ⟨G', hG'ne, hG'pos, rfl⟩
-      refine ⟨G'.image f, hG'ne.image f, ?_, ?_⟩
-      · intro x hx
-        rcases Finset.mem_image.mp hx with ⟨g, hg, rfl⟩
-        exact Nat.cast_pos.mpr (hG'pos g hg)
-      · rw [Finset.coe_image, map_closure_eq]
-    exact hQ (S.map f) (S'.map f) hSQ hS'Q
-      ((isFlatAlg_map_iff hf S S').mpr hflat)
-      n (f ∘ s) β
-      ((isMinimalEnumeration_map_iff hf S S' s).mpr hs)
-      ((isRectangle_map_iff hf S S' s β).mpr hrect)
-      (f ∘ t) B
-      ((isRectangleFactorization_map_iff hf S s β t B).mpr hfact)
-  · intro hN S S' ⟨G, hGne, hGpos, hGcl⟩ ⟨G', hG'ne, hG'pos, hG'cl⟩ hflat n s β hs hrect t B hfact
-    let D : ℕ := ∏ q ∈ G ∪ G', q.den
-    have hDpos : 0 < D := Finset.prod_pos fun q _ ↦ q.den_pos
-    have hDne : (D : ℚ≥0) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hDpos)
-    let fD : ℕ →+ ℚ≥0 :=
-      { toFun := fun k ↦ (k : ℚ≥0) / (D : ℚ≥0)
-        map_zero' := by simp
-        map_add' := fun a b ↦ by push_cast; exact add_div (a : ℚ≥0) (b : ℚ≥0) (D : ℚ≥0) }
-    have hfD : Function.Injective fD := by
-      intro a b hab
-      have h1 : (a : ℚ≥0) = (b : ℚ≥0) := (div_left_inj' hDne).mp hab
-      exact Nat.cast_injective h1
-    let scale : ℚ≥0 → ℕ := fun q ↦ q.num * (D / q.den)
-    have hscale_eq : ∀ q ∈ G ∪ G', fD (scale q) = q := by
-      intro q hq
-      have hdvd : q.den ∣ D := Finset.dvd_prod_of_mem (fun x ↦ x.den) hq
-      let k : ℕ := D / q.den
-      have hmul : q.den * k = D := Nat.mul_div_cancel' hdvd
-      have hk_pos : 0 < k := by
-        by_contra h0
-        have h0' : k = 0 := Nat.eq_zero_of_not_pos h0
-        rw [h0', mul_zero] at hmul
-        exact Nat.ne_of_gt hDpos hmul.symm
-      have hk_ne : (k : ℚ≥0) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hk_pos)
-      change ((q.num * k : ℕ) : ℚ≥0) / (D : ℚ≥0) = q
-      rw [← hmul]
-      push_cast
-      rw [mul_div_mul_right (q.num : ℚ≥0) (q.den : ℚ≥0) hk_ne]
-      exact NNRat.num_div_den q
-    have hscale_pos : ∀ q ∈ G ∪ G', 0 < q → 0 < scale q := by
-      intro q hq hqpos
-      have hfq : fD (scale q) = q := hscale_eq q hq
-      by_contra h0
-      have h0' : scale q = 0 := Nat.eq_zero_of_not_pos h0
-      rw [h0', map_zero] at hfq
-      exact (ne_of_gt hqpos) hfq.symm
-    let GN : Finset ℕ := G.image scale
-    let G'N : Finset ℕ := G'.image scale
-    let SN : AddSubmonoid ℕ := AddSubmonoid.closure (GN : Set ℕ)
-    let S'N : AddSubmonoid ℕ := AddSubmonoid.closure (G'N : Set ℕ)
-    have hSN_num : IsNumericalSemigroup SN := by
-      refine ⟨GN, hGne.image scale, ?_, rfl⟩
-      intro x hx
-      rcases Finset.mem_image.mp hx with ⟨q, hq, rfl⟩
-      exact hscale_pos q (Finset.mem_union_left G' hq) (hGpos q hq)
-    have hS'N_num : IsNumericalSemigroup S'N := by
-      refine ⟨G'N, hG'ne.image scale, ?_, rfl⟩
-      intro x hx
-      rcases Finset.mem_image.mp hx with ⟨q, hq, rfl⟩
-      exact hscale_pos q (Finset.mem_union_right G hq) (hG'pos q hq)
-    have hSN_map : SN.map fD = S := by
-      dsimp [SN, GN]
-      rw [Finset.coe_image, map_closure_eq, ← Set.image_comp]
-      have himg : (fD ∘ scale) '' (G : Set ℚ≥0) = (G : Set ℚ≥0) := by
-        ext x
-        constructor
-        · rintro ⟨q, hq, rfl⟩
-          simpa [Function.comp] using (hscale_eq q (Finset.mem_union_left G' hq)).symm ▸ hq
-        · intro hx
-          exact ⟨x, hx, hscale_eq x (Finset.mem_union_left G' hx)⟩
-      rw [himg, hGcl]
-    have hS'N_map : S'N.map fD = S' := by
-      dsimp [S'N, G'N]
-      rw [Finset.coe_image, map_closure_eq, ← Set.image_comp]
-      have himg : (fD ∘ scale) '' (G' : Set ℚ≥0) = (G' : Set ℚ≥0) := by
-        ext x
-        constructor
-        · rintro ⟨q, hq, rfl⟩
-          simpa [Function.comp] using (hscale_eq q (Finset.mem_union_right G hq)).symm ▸ hq
-        · intro hx
-          exact ⟨x, hx, hscale_eq x (Finset.mem_union_right G hx)⟩
-      rw [himg, hG'cl]
-    subst hSN_map hS'N_map
-    have hs_mem : ∀ i : Fin n, ∃ k ∈ S'N, fD k = s i := fun i ↦ by
-      have hi : IsMinimalApery (SN.map fD) (S'N.map fD) (s i) := by
-        change s i ∈ minimalAperySet (SN.map fD) (S'N.map fD)
-        rw [← hs.2]
-        exact ⟨i, rfl⟩
-      exact hi.1.1
-    have ht_mem : ∀ i : Fin n, ∃ k ∈ SN, fD k = t i := fun i ↦ (hfact i).1
-    let sN : Fin n → ℕ := fun i ↦ Classical.choose (hs_mem i)
-    let tN : Fin n → ℕ := fun i ↦ Classical.choose (ht_mem i)
-    have hsN_eq : fD ∘ sN = s := funext fun i ↦ (Classical.choose_spec (hs_mem i)).2
-    have htN_eq : fD ∘ tN = t := funext fun i ↦ (Classical.choose_spec (ht_mem i)).2
-    rw [← hsN_eq] at hs hrect hfact
-    rw [← htN_eq] at hfact
-    exact hN SN S'N hSN_num hS'N_num
-      ((isFlatAlg_map_iff hfD SN S'N).mp hflat)
-      n sN β
-      ((isMinimalEnumeration_map_iff hfD SN S'N sN).mp hs)
-      ((isRectangle_map_iff hfD SN S'N sN β).mp hrect)
-      tN B
-      ((isRectangleFactorization_map_iff hfD SN sN β tN B).mp hfact)
-
-end ScalingEquivalence
-
-
-section ProofOfQuestion2
+    rcases h i with ⟨hti, hbox, heq⟩
+    refine ⟨⟨t i, hti, rfl⟩, hbox, ?_⟩
+    have h1 := congrArg f heq
+    rw [map_nsmul, map_add, ← hmap_sum (B i)] at h1
+    exact h1
 
 private def InDiff (S : AddSubmonoid ℕ) (z : ℤ) : Prop :=
   ∃ a ∈ S, ∃ b ∈ S, (a : ℤ) - (b : ℤ) = z
@@ -500,7 +358,7 @@ private lemma exists_list_gcd_diff (S : AddSubmonoid ℕ) :
       rw [hbez]
       exact inDiff_add (inDiff_zmul _ hg_diff) (inDiff_zmul _ hm_diff)
 
-private lemma exists_gcd_diff {S : AddSubmonoid ℕ} (hS : IsNumericalSemigroup S) :
+private lemma exists_gcd_diff {S : AddSubmonoid ℕ} (hS : IsNumericalSemigroupNat S) :
     ∃ d : ℕ, 0 < d ∧ (∀ s ∈ S, d ∣ s) ∧ InDiff S d := by
   rcases hS with ⟨G, hGne, hGpos, hGcl⟩
   have hne : G.toList ≠ [] := by
@@ -523,8 +381,8 @@ private lemma exists_gcd_diff {S : AddSubmonoid ℕ} (hS : IsNumericalSemigroup 
   exact ⟨d, hd_pos, fun s hs ↦ hle hs, hd_diff⟩
 
 private lemma apery_mod_inj {S S' : AddSubmonoid ℕ} {d : ℕ}
-    (hflat : IsFlatAlg S S') (hd_diff : InDiff S d)
-    {w₁ w₂ : ℕ} (hw₁ : IsApery S S' w₁) (hw₂ : IsApery S S' w₂)
+    (hflat : IsFlatAlgNat S S') (hd_diff : InDiff S d)
+    {w₁ w₂ : ℕ} (hw₁ : IsAperyNat S S' w₁) (hw₂ : IsAperyNat S S' w₂)
     (hmod : (w₁ : ZMod d) = (w₂ : ZMod d)) : w₁ = w₂ := by
   have hmodZ : ((w₁ : ℤ) : ZMod d) = ((w₂ : ℤ) : ZMod d) := by exact_mod_cast hmod
   rcases (ZMod.intCast_eq_intCast_iff_dvd_sub (w₁ : ℤ) (w₂ : ℤ) d).mp hmodZ with ⟨k, hk⟩
@@ -541,7 +399,7 @@ private lemma apery_mod_inj {S S' : AddSubmonoid ℕ} {d : ℕ}
 
 private lemma apery_mod_surj {S S' : AddSubmonoid ℕ} {d : ℕ} [NeZero d]
     (hd_pos : 0 < d) (hd_dvd : ∀ s ∈ S, d ∣ s) (h1_diff : InDiff S' 1)
-    (z : ZMod d) : ∃ w : ℕ, IsApery S S' w ∧ (w : ZMod d) = z := by
+    (z : ZMod d) : ∃ w : ℕ, IsAperyNat S S' w ∧ (w : ZMod d) = z := by
   classical
   have hz_diff : InDiff S' (z.val : ℤ) := by
     simpa using inDiff_zmul (z.val : ℤ) h1_diff
@@ -579,7 +437,7 @@ private lemma apery_mod_surj {S S' : AddSubmonoid ℕ} {d : ℕ} [NeZero d]
 
 private lemma box_mod_bijective {S S' : AddSubmonoid ℕ} {d n : ℕ} [NeZero d]
     (hd_pos : 0 < d) (hd_dvd : ∀ x ∈ S, d ∣ x) (hd_diff : InDiff S d) (h1_diff : InDiff S' 1)
-    (hflat : IsFlatAlg S S') {s : Fin n → ℕ} {β : Fin n → ℕ} (hrect : IsRectangle S S' s β) :
+    (hflat : IsFlatAlgNat S S') {s : Fin n → ℕ} {β : Fin n → ℕ} (hrect : IsRectangleNat S S' s β) :
     Function.Bijective
       (fun c : (∀ i : Fin n, Fin (β i)) ↦ ∑ i : Fin n, (c i : ℕ) • (s i : ZMod d)) := by
   let φ : (∀ i : Fin n, Fin (β i)) → ZMod d :=
@@ -595,8 +453,8 @@ private lemma box_mod_bijective {S S' : AddSubmonoid ℕ} {d n : ℕ} [NeZero d]
     let ℓ₂ : Fin n → ℕ := fun i ↦ (c₂ i : ℕ)
     have hbox₁ : InBox β ℓ₁ := fun i ↦ (c₁ i).isLt
     have hbox₂ : InBox β ℓ₂ := fun i ↦ (c₂ i).isLt
-    have hap₁ : IsApery S S' (∑ i : Fin n, ℓ₁ i • s i) := hrect.2 ℓ₁ hbox₁
-    have hap₂ : IsApery S S' (∑ i : Fin n, ℓ₂ i • s i) := hrect.2 ℓ₂ hbox₂
+    have hap₁ : IsAperyNat S S' (∑ i : Fin n, ℓ₁ i • s i) := hrect.2 ℓ₁ hbox₁
+    have hap₂ : IsAperyNat S S' (∑ i : Fin n, ℓ₂ i • s i) := hrect.2 ℓ₂ hbox₂
     have hmod : ((∑ i : Fin n, ℓ₁ i • s i : ℕ) : ZMod d) =
         ((∑ i : Fin n, ℓ₂ i • s i : ℕ) : ZMod d) := by
       rw [hcast ℓ₁, hcast ℓ₂]
@@ -855,9 +713,15 @@ private lemma cyclic_hajos_step {d n : ℕ} [NeZero d] (hd_pos : 0 < d)
     simp only [c₀, ↓reduceIte, zero_nsmul, zero_add, hrest]
     abel
 
-private lemma flatRectangleNonSingularNat_holds : FlatRectangleNonSingularNat := by
+private lemma flatRectangleNonSingularNat_holds
+    (S S' : AddSubmonoid ℕ) (n : ℕ) (s : Fin n → ℕ) (β : Fin n → ℕ)
+    (t : Fin n → ℕ) (B : Fin n → Fin n → ℕ)
+    (hS : IsNumericalSemigroupNat S) (hS' : IsNumericalSemigroupNat S')
+    (hflat : IsFlatAlgNat S S') (hs : IsMinimalEnumerationNat S S' s)
+    (hrect : IsRectangleNat S S' s β) (hrel : IsRectangleRelationsNat S s β t B) :
+    (logYZMatrix β B).det ≠ 0 := by
   classical
-  intro S S' hS hS' hflat n s β hs hrect t B hfact
+  have hdiag : ∀ i : Fin n, B i i = 0 := diag_eq_zero_of_isRectangleRelations hs hrect hrel
   rcases exists_gcd_diff hS' with ⟨d', hd'pos, hd'_dvd, ⟨a', ha'S', b', hb'S', hab'⟩⟩
   rcases hS with ⟨G, hGne, hGpos, hGcl⟩
   rcases hS' with ⟨G', hG'ne, hG'pos, hG'cl⟩
@@ -872,7 +736,7 @@ private lemma flatRectangleNonSingularNat_holds : FlatRectangleNonSingularNat :=
   let G'₁ : Finset ℕ := G'.image divd
   let S₁ : AddSubmonoid ℕ := AddSubmonoid.closure (G₁ : Set ℕ)
   let S'₁ : AddSubmonoid ℕ := AddSubmonoid.closure (G'₁ : Set ℕ)
-  have hS₁_num : IsNumericalSemigroup S₁ := by
+  have hS₁_num : IsNumericalSemigroupNat S₁ := by
     refine ⟨G₁, hGne.image divd, ?_, rfl⟩
     intro x hx
     rcases Finset.mem_image.mp hx with ⟨g, hg, rfl⟩
@@ -919,24 +783,20 @@ private lemma flatRectangleNonSingularNat_holds : FlatRectangleNonSingularNat :=
       push_cast at hab'2
       linarith
     exact mul_left_cancel₀ (by omega : (d' : ℤ) ≠ 0) h1
-  have hs_mem : ∀ i : Fin n, ∃ k ∈ S'₁, f k = s i := fun i ↦ by
-    have hi : IsMinimalApery (S₁.map f) (S'₁.map f) (s i) := by
-      change s i ∈ minimalAperySet (S₁.map f) (S'₁.map f)
-      rw [← hs.2]
-      exact ⟨i, rfl⟩
-    exact hi.1.1
-  have ht_mem : ∀ i : Fin n, ∃ k ∈ S₁, f k = t i := fun i ↦ (hfact i).1
+  have hs_mem : ∀ i : Fin n, ∃ k ∈ S'₁, f k = s i := fun i ↦
+    ((hs.2 (s i)).mpr ⟨i, rfl⟩).1.1
+  have ht_mem : ∀ i : Fin n, ∃ k ∈ S₁, f k = t i := fun i ↦ (hrel i).1
   let s₁ : Fin n → ℕ := fun i ↦ Classical.choose (hs_mem i)
   let t₁ : Fin n → ℕ := fun i ↦ Classical.choose (ht_mem i)
   have hs₁_eq : f ∘ s₁ = s := funext fun i ↦ (Classical.choose_spec (hs_mem i)).2
   have ht₁_eq : f ∘ t₁ = t := funext fun i ↦ (Classical.choose_spec (ht_mem i)).2
-  rw [← hs₁_eq] at hs hrect hfact
-  rw [← ht₁_eq] at hfact
-  have hflat₁ : IsFlatAlg S₁ S'₁ := (isFlatAlg_map_iff hf S₁ S'₁).mp hflat
-  have hs₁ : IsMinimalEnumeration S₁ S'₁ s₁ := (isMinimalEnumeration_map_iff hf S₁ S'₁ s₁).mp hs
-  have hrect₁ : IsRectangle S₁ S'₁ s₁ β := (isRectangle_map_iff hf S₁ S'₁ s₁ β).mp hrect
-  have hfact₁ : IsRectangleFactorization S₁ s₁ β t₁ B :=
-    (isRectangleFactorization_map_iff hf S₁ s₁ β t₁ B).mp hfact
+  rw [← hs₁_eq] at hs hrect hrel
+  rw [← ht₁_eq] at hrel
+  have hflat₁ : IsFlatAlgNat S₁ S'₁ := (isFlatAlgNat_map_iff hf S₁ S'₁).mp hflat
+  have hs₁ : IsMinimalEnumerationNat S₁ S'₁ s₁ := (isMinimalEnumerationNat_map_iff hf S₁ S'₁ s₁).mp hs
+  have hrect₁ : IsRectangleNat S₁ S'₁ s₁ β := (isRectangleNat_map_iff hf S₁ S'₁ s₁ β).mp hrect
+  have hrel₁ : IsRectangleRelationsNat S₁ s₁ β t₁ B :=
+    (isRectangleRelationsNat_map_iff hf S₁ s₁ β t₁ B).mp hrel
   have hβ2 : ∀ i : Fin n, 2 ≤ β i := two_le_beta_of_isRectangle hs₁ hrect₁
   have hβ0 : ∀ i : Fin n, 0 < β i := fun i ↦ by have := hβ2 i; omega
   rcases exists_gcd_diff hS₁_num with ⟨d, hd_pos, hd_dvd, hd_diff⟩
@@ -975,15 +835,15 @@ private lemma flatRectangleNonSingularNat_holds : FlatRectangleNonSingularNat :=
         ⟨j, H', hj_not_J, hβjg_H, hH'J⟩
       have hBj_out : ∀ m' : Fin n, m' ∉ J → B j m' = 0 := by
         intro m' hm'
-        let bj : ∀ i : Fin n, Fin (β i) := fun i ↦ ⟨B j i, (hfact₁ j).2.1 i⟩
+        let bj : ∀ i : Fin n, Fin (β i) := fun i ↦ ⟨B j i, (hrel₁ j).2.1 i⟩
         have htj_zero : (t₁ j : ZMod d) = 0 :=
-          (ZMod.natCast_eq_zero_iff (t₁ j) d).mpr (hd_dvd (t₁ j) (hfact₁ j).1)
+          (ZMod.natCast_eq_zero_iff (t₁ j) d).mpr (hd_dvd (t₁ j) (hrel₁ j).1)
         have hφ_bj : φ bj = β j • g j := by
-          have hrel := congrArg (fun k : ℕ ↦ (k : ZMod d)) (hfact₁ j).2.2.2
-          push_cast at hrel
-          simp only [nsmul_eq_mul, htj_zero, zero_add] at hrel
+          have hrel_j := congrArg (fun k : ℕ ↦ (k : ZMod d)) (hrel₁ j).2.2
+          push_cast at hrel_j
+          simp only [nsmul_eq_mul, htj_zero, zero_add] at hrel_j
           dsimp [φ, bj, g]
-          simpa [nsmul_eq_mul] using hrel.symm
+          simpa [nsmul_eq_mul] using hrel_j.symm
         rcases (hHJ (β j • g j)).mp hβjg_H with ⟨c, hc_supp, hc_eq⟩
         have hbj_eq : bj = c := hφ_bij.1 (hφ_bj.trans hc_eq.symm)
         have h1 := congrArg (fun w : (∀ i : Fin n, Fin (β i)) ↦ (w m' : ℕ)) hbj_eq
@@ -1000,8 +860,9 @@ private lemma flatRectangleNonSingularNat_holds : FlatRectangleNonSingularNat :=
             have hj_ne : j ≠ m' := hm'_ne.symm
             simp [logYZMatrix, hj_ne, hB0]
         rw [hoff, add_zero] at hrow
-        have hdiag : logYZMatrix β B j j = (β j : ℤ) := by simp [logYZMatrix]
-        rw [hdiag] at hrow
+        have hdiag_j : logYZMatrix β B j j = (β j : ℤ) := by
+          simp [logYZMatrix, hdiag j]
+        rw [hdiag_j] at hrow
         have hβ_ne : (β j : ℤ) ≠ 0 := by have := hβ2 j; omega
         exact (mul_eq_zero.mp hrow).resolve_left hβ_ne
       refine ⟨insert j J, H', ?_, hH'J, ?_⟩
@@ -1017,11 +878,200 @@ private lemma flatRectangleNonSingularNat_holds : FlatRectangleNonSingularNat :=
   funext i
   exact hvJ i (hJ_univ ▸ Finset.mem_univ i)
 
-end ProofOfQuestion2
+end NatProof
 
-/-- Positive resolution of Huang–Jafari (2019), Section 4, Questions 4.13 (Question 2):
-Every rectangle of Apéry monomials of a flat numerical semigroup algebra is non-singular. -/
-theorem huang_jafari_flat_rectangle_nonsingular : FlatRectangleNonSingular :=
-  flatRectangleNonSingular_iff_nat.mpr flatRectangleNonSingularNat_holds
+section RatToNat
 
-end HuangJafari
+private lemma isApery_map_nat_rat {f : ℕ →+ ℚ} (hf : Function.Injective f)
+    (S S' : AddSubmonoid ℕ) (w : ℕ) :
+    IsApery (S.map f) (S'.map f) (f w) ↔ IsAperyNat S S' w := by
+  constructor
+  · rintro ⟨hw, hap⟩
+    refine ⟨?_, fun s₁ hs₁ s₂ hs₂ hsum ↦ ?_⟩
+    · rcases hw with ⟨w', hw', hfw⟩
+      exact hf hfw ▸ hw'
+    · have h0 : f s₁ = 0 :=
+        hap (f s₁) ⟨s₁, hs₁, rfl⟩ (f s₂) ⟨s₂, hs₂, rfl⟩ (by rw [← map_add, hsum])
+      exact hf (by simpa using h0)
+  · rintro ⟨hw, hap⟩
+    refine ⟨⟨w, hw, rfl⟩, ?_⟩
+    rintro _ ⟨s₁, hs₁, rfl⟩ _ ⟨s₂, hs₂, rfl⟩ hsum
+    have hsum' : s₁ + s₂ = w := hf (by simpa [map_add] using hsum)
+    simp [hap s₁ hs₁ s₂ hs₂ hsum']
+
+private lemma isMinimal_map_nat_rat {f : ℕ →+ ℚ} (hf : Function.Injective f)
+    (S S' : AddSubmonoid ℕ) (x : ℕ) :
+    IsMinimalMonomial (S.map f) (S'.map f) (f x) ↔ IsMinimalAperyNat S S' x := by
+  constructor
+  · rintro ⟨hap, hne, hmin⟩
+    refine ⟨(isApery_map_nat_rat hf S S' x).mp hap, fun hx0 ↦ hne (by simp [hx0]), ?_⟩
+    intro p₁ hp₁ p₂ hp₂ hsum
+    rcases hmin (f p₁) ⟨p₁, hp₁, rfl⟩ (f p₂) ⟨p₂, hp₂, rfl⟩ (by rw [← map_add, hsum]) with h | h
+    · exact Or.inl (hf h)
+    · exact Or.inr (hf h)
+  · rintro ⟨hap, hne, hmin⟩
+    refine ⟨(isApery_map_nat_rat hf S S' x).mpr hap, fun hfx ↦ hne (hf (by simpa using hfx)), ?_⟩
+    rintro _ ⟨p₁, hp₁, rfl⟩ _ ⟨p₂, hp₂, rfl⟩ hsum
+    rcases hmin p₁ hp₁ p₂ hp₂ (hf (by simpa [map_add] using hsum)) with rfl | rfl
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+
+private lemma flatRectangleNonSingular_holds : FlatRectangleNonSingular := by
+  classical
+  intro S S' n s β t B hS hS' hle hflat hs hrect hrel
+  rcases hS with ⟨G, hGne, hGpos, hGcl⟩
+  rcases hS' with ⟨G', hG'ne, hG'pos, hG'cl⟩
+  let D : ℕ := ∏ q ∈ G ∪ G', q.den
+  have hDpos : 0 < D := Finset.prod_pos fun q _ ↦ q.den_pos
+  have hDne : (D : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hDpos)
+  let fD : ℕ →+ ℚ :=
+    { toFun := fun k ↦ (k : ℚ) / (D : ℚ)
+      map_zero' := by simp
+      map_add' := fun a b ↦ by push_cast; exact add_div (a : ℚ) (b : ℚ) (D : ℚ) }
+  have hfD : Function.Injective fD := by
+    intro a b hab
+    have h1 : (a : ℚ) = (b : ℚ) := (div_left_inj' hDne).mp hab
+    exact Nat.cast_injective h1
+  let scale : ℚ → ℕ := fun q ↦ q.num.toNat * (D / q.den)
+  have hpos_union : ∀ q ∈ G ∪ G', (0 : ℚ) < q := by
+    intro q hq
+    rcases Finset.mem_union.mp hq with hqG | hqG'
+    · exact hGpos q hqG
+    · exact hG'pos q hqG'
+  have hscale_eq : ∀ q ∈ G ∪ G', fD (scale q) = q := by
+    intro q hq
+    have hqpos : (0 : ℚ) < q := hpos_union q hq
+    have hnum_pos : 0 < q.num := Rat.num_pos.mpr hqpos
+    have hnum_cast : (q.num.toNat : ℚ) = (q.num : ℚ) := by
+      have h1 : (q.num.toNat : ℤ) = q.num := Int.toNat_of_nonneg (le_of_lt hnum_pos)
+      exact_mod_cast h1
+    have hdvd : q.den ∣ D := Finset.dvd_prod_of_mem (fun x ↦ x.den) hq
+    let k : ℕ := D / q.den
+    have hmul : q.den * k = D := Nat.mul_div_cancel' hdvd
+    have hk_pos : 0 < k := by
+      by_contra h0
+      have h0' : k = 0 := Nat.eq_zero_of_not_pos h0
+      rw [h0', mul_zero] at hmul
+      exact Nat.ne_of_gt hDpos hmul.symm
+    have hk_ne : (k : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hk_pos)
+    change ((q.num.toNat * k : ℕ) : ℚ) / (D : ℚ) = q
+    rw [← hmul]
+    push_cast
+    rw [hnum_cast, mul_div_mul_right (q.num : ℚ) (q.den : ℚ) hk_ne]
+    exact Rat.num_div_den q
+  have hscale_pos : ∀ q ∈ G ∪ G', 0 < scale q := by
+    intro q hq
+    have hqpos : (0 : ℚ) < q := hpos_union q hq
+    have hfq : fD (scale q) = q := hscale_eq q hq
+    by_contra h0
+    have h0' : scale q = 0 := Nat.eq_zero_of_not_pos h0
+    rw [h0', map_zero] at hfq
+    exact (ne_of_gt hqpos) hfq.symm
+  let GN : Finset ℕ := G.image scale
+  let G'N : Finset ℕ := G'.image scale
+  let SN : AddSubmonoid ℕ := AddSubmonoid.closure (GN : Set ℕ)
+  let S'N : AddSubmonoid ℕ := AddSubmonoid.closure (G'N : Set ℕ)
+  have hSN_num : IsNumericalSemigroupNat SN := by
+    refine ⟨GN, hGne.image scale, ?_, rfl⟩
+    intro x hx
+    rcases Finset.mem_image.mp hx with ⟨q, hq, rfl⟩
+    exact hscale_pos q (Finset.mem_union_left G' hq)
+  have hS'N_num : IsNumericalSemigroupNat S'N := by
+    refine ⟨G'N, hG'ne.image scale, ?_, rfl⟩
+    intro x hx
+    rcases Finset.mem_image.mp hx with ⟨q, hq, rfl⟩
+    exact hscale_pos q (Finset.mem_union_right G hq)
+  have hSN_map : SN.map fD = S := by
+    dsimp [SN, GN]
+    rw [Finset.coe_image, map_closure_eq, ← Set.image_comp]
+    have himg : (fD ∘ scale) '' (G : Set ℚ) = (G : Set ℚ) := by
+      ext x
+      constructor
+      · rintro ⟨q, hq, rfl⟩
+        simpa [Function.comp] using (hscale_eq q (Finset.mem_union_left G' hq)).symm ▸ hq
+      · intro hx
+        exact ⟨x, hx, hscale_eq x (Finset.mem_union_left G' hx)⟩
+    rw [himg, ← hGcl]
+  have hS'N_map : S'N.map fD = S' := by
+    dsimp [S'N, G'N]
+    rw [Finset.coe_image, map_closure_eq, ← Set.image_comp]
+    have himg : (fD ∘ scale) '' (G' : Set ℚ) = (G' : Set ℚ) := by
+      ext x
+      constructor
+      · rintro ⟨q, hq, rfl⟩
+        simpa [Function.comp] using (hscale_eq q (Finset.mem_union_right G hq)).symm ▸ hq
+      · intro hx
+        exact ⟨x, hx, hscale_eq x (Finset.mem_union_right G hx)⟩
+    rw [himg, ← hG'cl]
+  subst hSN_map hS'N_map
+  have hs_mem : ∀ i : Fin n, ∃ k ∈ S'N, fD k = s i := fun i ↦
+    ((hs.2 (s i)).mpr ⟨i, rfl⟩).1.1
+  have ht_mem : ∀ i : Fin n, ∃ k ∈ SN, fD k = t i := fun i ↦ (hrel i).1
+  let sN : Fin n → ℕ := fun i ↦ Classical.choose (hs_mem i)
+  let tN : Fin n → ℕ := fun i ↦ Classical.choose (ht_mem i)
+  have hsN_at : ∀ i : Fin n, fD (sN i) = s i := fun i ↦ (Classical.choose_spec (hs_mem i)).2
+  have htN_at : ∀ i : Fin n, fD (tN i) = t i := fun i ↦ (Classical.choose_spec (ht_mem i)).2
+  have hflatN : IsFlatAlgNat SN S'N := by
+    refine ⟨fun x hx ↦ ?_, fun x hx ↦ ?_⟩
+    · rcases hle ⟨x, hx, rfl⟩ with ⟨y, hy, hfy⟩
+      exact hfD hfy ▸ hy
+    · rcases hflat (fD x) ⟨x, hx, rfl⟩ with ⟨⟨tQ, wQ⟩, ⟨⟨s₀, hs₀, rfl⟩, hwQ, hsumQ⟩, huniqQ⟩
+      rcases hwQ.1 with ⟨w, _, rfl⟩
+      have hw : IsAperyNat SN S'N w := (isApery_map_nat_rat hfD SN S'N w).mp hwQ
+      have hsum : s₀ + w = x := hfD (by simpa [map_add] using hsumQ)
+      refine ⟨(s₀, w), ⟨hs₀, hw, hsum⟩, ?_⟩
+      rintro ⟨s₀', w'⟩ ⟨hs₀', hw', hsum'⟩
+      have hQ := huniqQ (fD s₀', fD w')
+        ⟨⟨s₀', hs₀', rfl⟩, (isApery_map_nat_rat hfD SN S'N w').mpr hw', by rw [← map_add, hsum']⟩
+      exact Prod.ext (hfD (Prod.mk.inj hQ |>.1)) (hfD (Prod.mk.inj hQ |>.2))
+  have hsN : IsMinimalEnumerationNat SN S'N sN := by
+    refine ⟨fun i j hij ↦ hs.1 (by rw [← hsN_at i, ← hsN_at j]; exact congrArg fD hij), fun x ↦ ?_⟩
+    constructor
+    · intro hx
+      rcases (hs.2 (fD x)).mp ((isMinimal_map_nat_rat hfD SN S'N x).mpr hx) with ⟨i, hi⟩
+      exact ⟨i, hfD (by rw [hsN_at i]; exact hi)⟩
+    · rintro ⟨i, rfl⟩
+      have hi : IsMinimalMonomial (SN.map fD) (S'N.map fD) (fD (sN i)) := by
+        rw [hs.2]
+        exact ⟨i, (hsN_at i).symm⟩
+      exact (isMinimal_map_nat_rat hfD SN S'N (sN i)).mp hi
+  have hmap_sum : ∀ ℓ : Fin n → ℕ,
+      (∑ i : Fin n, (ℓ i : ℚ) * s i) = fD (∑ i : Fin n, ℓ i • sN i) := by
+    intro ℓ
+    rw [map_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [map_nsmul, nsmul_eq_mul, hsN_at i]
+  have hrectN : IsRectangleNat SN S'N sN β := by
+    refine ⟨fun w hw ↦ ?_, fun ℓ hℓ ↦ ?_⟩
+    · rcases hrect.1 (fD w) ((isApery_map_nat_rat hfD SN S'N w).mpr hw) with
+        ⟨ℓ, ⟨hℓbox, hℓsum⟩, huniq⟩
+      refine ⟨ℓ, ⟨hℓbox, hfD (by rw [← hmap_sum ℓ]; exact hℓsum)⟩, fun ℓ' ⟨hℓ'box, hℓ'sum⟩ ↦ ?_⟩
+      exact huniq ℓ' ⟨hℓ'box, by rw [hmap_sum ℓ', hℓ'sum]⟩
+    · exact (isApery_map_nat_rat hfD SN S'N _).mp (by rw [← hmap_sum ℓ]; exact hrect.2 ℓ hℓ)
+  have hrelN : IsRectangleRelationsNat SN sN β tN B := by
+    intro i
+    rcases hrel i with ⟨hti, hbox, heq⟩
+    have htN_mem : tN i ∈ SN := (Classical.choose_spec (ht_mem i)).1
+    refine ⟨htN_mem, hbox, ?_⟩
+    apply hfD
+    rw [map_add, map_nsmul, nsmul_eq_mul, hsN_at i, htN_at i, ← hmap_sum (B i)]
+    exact heq
+  exact flatRectangleNonSingularNat_holds SN S'N n sN β tN B hSN_num hS'N_num hflatN hsN hrectN hrelN
+
+end RatToNat
+
+@[expose] public section
+
+/-- Positive resolution of Huang–Jafari (2019), Section 4, Questions 4.13 (Q2):
+every rectangle of Apéry monomials of a flat numerical semigroup algebra is non-singular. -/
+def answer : Bool := true
+
+/-- Main target: resolves Questions 4.13 (Q2) of Huang and Jafari (`arXiv:1808.10616v1`,
+Section 4, p. 13; *J. Pure Appl. Algebra* 223(5) (2019), 2258–2272). -/
+theorem main_target :
+    if answer then FlatRectangleNonSingular else ¬ FlatRectangleNonSingular :=
+  flatRectangleNonSingular_holds
+
+end
+
+end HuangJafari1808
